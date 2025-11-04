@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# production
+dist/
+dist-react/
+release/
+
+# misc
+.DS_Store
+*.log
+
+# database
+*.db
+
+# IDE
+.vscode/
+.idea/
