@@ -19,3 +19,36 @@ code {
 * {
   box-sizing: border-box;
 }
+
+/* Drag and drop styling */
+.react-beautiful-dnd-draggable {
+  transition: background-color 0.2s ease;
+}
+
+/* Simple horizontal line indicator for drop position */
+[data-rbd-placeholder-context-id] {
+  height: 2px !important;
+  background-color: #007acc !important;
+  border: none !important;
+  border-radius: 1px !important;
+  margin: 2px 0 !important;
+  opacity: 1 !important;
+}
+
+/* Custom checkbox styling */
+input[type="checkbox"] {
+  position: relative;
+  transition: background-color 0.2s ease;
+}
+
+input[type="checkbox"]:checked::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #cccccc;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1;
+}

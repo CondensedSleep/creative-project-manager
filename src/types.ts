@@ -11,8 +11,8 @@ export interface Milestone {
   project_id: number;
   title: string;
   description?: string;
-  date: string;
-  due_date?: string;
+  start_date?: string | null;
+  end_date?: string | null;
   order_index: number;
   created_at: string;
 }
@@ -23,6 +23,16 @@ export interface Tag {
   color: string;
 }
 
+export interface Subtask {
+  id: number;
+  task_id: number;
+  parent_subtask_id: number | null;
+  title: string;
+  completed: boolean;
+  order_index: number;
+  subtasks: Subtask[];
+}
+
 export interface Task {
   id: number;
   project_id: number;
@@ -30,8 +40,10 @@ export interface Task {
   description: string;
   completed: boolean;
   milestone_id: number | null;
+  order_index: number;
   created_at: string;
   tags: Tag[];
+  subtasks: Subtask[];
 }
 
 export interface Note {
@@ -42,6 +54,7 @@ export interface Note {
   folder_id: number | null;
   milestone_id: number | null;
   task_id: number | null;
+  order_index: number;
   created_at: string;
   updated_at: string;
   tags: Tag[];
@@ -66,20 +79,32 @@ declare global {
 
       // Milestones
       getMilestones: (projectId: number) => Promise<Milestone[]>;
-      createMilestone: (projectId: number, title: string, date: string, order: number) => Promise<number>;
-      updateMilestone: (id: number, title: string, description: string, dueDate: string) => Promise<void>;
+      createMilestone: (projectId: number, title: string, startDate: string | null, endDate: string | null, order: number) => Promise<number>;
+      updateMilestone: (id: number, title: string, description: string, startDate: string | null, endDate: string | null) => Promise<void>;
       deleteMilestone: (id: number) => Promise<void>;
 
       // Tasks
       getTasks: (projectId: number) => Promise<Task[]>;
       createTask: (projectId: number, title: string, description: string) => Promise<number>;
       updateTask: (id: number, title: string, description: string, completed: boolean) => Promise<void>;
+      updateTaskMilestone: (taskId: number, milestoneId: number | null, orderIndex: number) => Promise<void>;
+      batchUpdateTaskOrders: (updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) => Promise<void>;
+      batchUpdateSidebarTaskOrders: (updates: Array<{ id: number, orderIndex: number }>) => Promise<void>;
       deleteTask: (id: number) => Promise<void>;
+
+      // Subtasks
+      createSubtask: (taskId: number, title: string, orderIndex: number, parentSubtaskId?: number) => Promise<number>;
+      updateSubtask: (id: number, title: string, completed: boolean) => Promise<void>;
+      deleteSubtask: (id: number) => Promise<void>;
+      deleteAllSubtasksForTask: (taskId: number) => Promise<void>;
 
       // Notes
       getNotes: (projectId: number) => Promise<Note[]>;
       createNote: (projectId: number, title: string, content: string, folderId?: number) => Promise<number>;
       updateNote: (id: number, title: string, content: string, folderId?: number) => Promise<void>;
+      updateNoteMilestone: (noteId: number, milestoneId: number | null, orderIndex: number) => Promise<void>;
+      batchUpdateNoteOrders: (updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) => Promise<void>;
+      batchUpdateSidebarNoteOrders: (updates: Array<{ id: number, orderIndex: number }>) => Promise<void>;
       deleteNote: (id: number) => Promise<void>;
 
       // Folders

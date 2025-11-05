@@ -69,11 +69,11 @@ function setupIpcHandlers() {
 
   // Milestones
   ipcMain.handle('get-milestones', (_, projectId: number) => db.getMilestones(projectId));
-  ipcMain.handle('create-milestone', (_, projectId: number, title: string, date: string, order: number) =>
-    db.createMilestone(projectId, title, date, order)
+  ipcMain.handle('create-milestone', (_, projectId: number, title: string, startDate: string | null, endDate: string | null, order: number) =>
+    db.createMilestone(projectId, title, startDate, endDate, order)
   );
-  ipcMain.handle('update-milestone', (_, id: number, title: string, description: string, dueDate: string) =>
-    db.updateMilestone(id, title, description, dueDate)
+  ipcMain.handle('update-milestone', (_, id: number, title: string, description: string, startDate: string | null, endDate: string | null) =>
+    db.updateMilestone(id, title, description, startDate, endDate)
   );
   ipcMain.handle('delete-milestone', (_, id: number) => db.deleteMilestone(id));
 
@@ -85,7 +85,26 @@ function setupIpcHandlers() {
   ipcMain.handle('update-task', (_, id: number, title: string, description: string, completed: boolean) =>
     db.updateTask(id, title, description, completed)
   );
+  ipcMain.handle('update-task-milestone', (_, taskId: number, milestoneId: number | null, orderIndex: number) =>
+    db.updateTaskMilestone(taskId, milestoneId, orderIndex)
+  );
+  ipcMain.handle('batch-update-task-orders', (_, updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) =>
+    db.batchUpdateTaskOrders(updates)
+  );
+  ipcMain.handle('batch-update-sidebar-task-orders', (_, updates: Array<{ id: number, orderIndex: number }>) =>
+    db.batchUpdateSidebarTaskOrders(updates)
+  );
   ipcMain.handle('delete-task', (_, id: number) => db.deleteTask(id));
+
+  // Subtasks
+  ipcMain.handle('create-subtask', (_, taskId: number, title: string, orderIndex: number, parentSubtaskId?: number) =>
+    db.createSubtask(taskId, title, orderIndex, parentSubtaskId)
+  );
+  ipcMain.handle('update-subtask', (_, id: number, title: string, completed: boolean) =>
+    db.updateSubtask(id, title, completed)
+  );
+  ipcMain.handle('delete-subtask', (_, id: number) => db.deleteSubtask(id));
+  ipcMain.handle('delete-all-subtasks-for-task', (_, taskId: number) => db.deleteAllSubtasksForTask(taskId));
 
   // Notes
   ipcMain.handle('get-notes', (_, projectId: number) => db.getNotes(projectId));
@@ -94,6 +113,15 @@ function setupIpcHandlers() {
   );
   ipcMain.handle('update-note', (_, id: number, title: string, content: string, folderId?: number) =>
     db.updateNote(id, title, content, folderId)
+  );
+  ipcMain.handle('update-note-milestone', (_, noteId: number, milestoneId: number | null, orderIndex: number) =>
+    db.updateNoteMilestone(noteId, milestoneId, orderIndex)
+  );
+  ipcMain.handle('batch-update-note-orders', (_, updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) =>
+    db.batchUpdateNoteOrders(updates)
+  );
+  ipcMain.handle('batch-update-sidebar-note-orders', (_, updates: Array<{ id: number, orderIndex: number }>) =>
+    db.batchUpdateSidebarNoteOrders(updates)
   );
   ipcMain.handle('delete-note', (_, id: number) => db.deleteNote(id));
 

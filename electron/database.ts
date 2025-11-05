@@ -24,8 +24,8 @@ export class Database {
         project_id INTEGER NOT NULL,
         title TEXT NOT NULL,
         description TEXT,
-        date TEXT NOT NULL,
-        due_date TEXT,
+        start_date TEXT,
+        end_date TEXT,
         order_index INTEGER NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
@@ -38,9 +38,22 @@ export class Database {
         description TEXT,
         completed BOOLEAN DEFAULT 0,
         milestone_id INTEGER,
+        order_index INTEGER DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
         FOREIGN KEY (milestone_id) REFERENCES milestones(id) ON DELETE SET NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS subtasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id INTEGER NOT NULL,
+        parent_subtask_id INTEGER,
+        title TEXT NOT NULL,
+        completed BOOLEAN DEFAULT 0,
+        order_index INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+        FOREIGN KEY (parent_subtask_id) REFERENCES subtasks(id) ON DELETE CASCADE
       );
 
       CREATE TABLE IF NOT EXISTS folders (
@@ -61,6 +74,7 @@ export class Database {
         folder_id INTEGER,
         milestone_id INTEGER,
         task_id INTEGER,
+        order_index INTEGER DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
@@ -93,6 +107,36 @@ export class Database {
         FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
         FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
       );
+
+      -- Create indices for better query performance
+      CREATE INDEX IF NOT EXISTS idx_tasks_project_milestone ON tasks(project_id, milestone_id);
+      CREATE INDEX IF NOT EXISTS idx_tasks_order ON tasks(milestone_id, order_index);
+      CREATE INDEX IF NOT EXISTS idx_notes_project_milestone ON notes(project_id, milestone_id);
+      CREATE INDEX IF NOT EXISTS idx_notes_order ON notes(milestone_id, order_index);
+      CREATE INDEX IF NOT EXISTS idx_subtasks_task ON subtasks(task_id, parent_subtask_id);
+      CREATE INDEX IF NOT EXISTS idx_milestones_project ON milestones(project_id, order_index);
+      
+      -- Add sidebar_order_index columns if they don't exist
+      -- This allows independent ordering in sidebar vs milestones
+    `);
+    
+    // Add sidebar_order_index columns if they don't exist
+    try {
+      this.db.prepare('ALTER TABLE tasks ADD COLUMN sidebar_order_index INTEGER DEFAULT 0').run();
+    } catch (e) {
+      // Column might already exist, ignore error
+    }
+    
+    try {
+      this.db.prepare('ALTER TABLE notes ADD COLUMN sidebar_order_index INTEGER DEFAULT 0').run();
+    } catch (e) {
+      // Column might already exist, ignore error
+    }
+    
+    // Create indices for sidebar ordering
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_tasks_sidebar_order ON tasks(project_id, sidebar_order_index);
+      CREATE INDEX IF NOT EXISTS idx_notes_sidebar_order ON notes(project_id, sidebar_order_index);
     `);
   }
 
@@ -119,13 +163,13 @@ export class Database {
     return this.db.prepare('SELECT * FROM milestones WHERE project_id = ? ORDER BY order_index').all(projectId);
   }
 
-  createMilestone(projectId: number, title: string, date: string, order: number) {
-    const result = this.db.prepare('INSERT INTO milestones (project_id, title, date, order_index) VALUES (?, ?, ?, ?)').run(projectId, title, date, order);
+  createMilestone(projectId: number, title: string, startDate: string | null, endDate: string | null, order: number) {
+    const result = this.db.prepare('INSERT INTO milestones (project_id, title, start_date, end_date, order_index) VALUES (?, ?, ?, ?, ?)').run(projectId, title, startDate, endDate, order);
     return result.lastInsertRowid;
   }
 
-  updateMilestone(id: number, title: string, description: string, dueDate: string) {
-    return this.db.prepare('UPDATE milestones SET title = ?, description = ?, due_date = ? WHERE id = ?').run(title, description, dueDate, id);
+  updateMilestone(id: number, title: string, description: string, startDate: string | null, endDate: string | null) {
+    return this.db.prepare('UPDATE milestones SET title = ?, description = ?, start_date = ?, end_date = ? WHERE id = ?').run(title, description, startDate, endDate, id);
   }
 
   deleteMilestone(id: number) {
@@ -141,7 +185,7 @@ export class Database {
       LEFT JOIN tags tag ON tt.tag_id = tag.id
       WHERE t.project_id = ?
       GROUP BY t.id
-      ORDER BY t.created_at DESC
+      ORDER BY t.sidebar_order_index ASC, t.created_at DESC
     `).all(projectId) as any[];
 
     return tasks.map(task => ({
@@ -151,6 +195,20 @@ export class Database {
         name: task.tag_names.split(',')[idx],
         color: task.tag_colors.split(',')[idx],
       })) : [],
+      subtasks: this.getSubtasks(task.id),
+    }));
+  }
+
+  getSubtasks(taskId: number, parentSubtaskId: number | null = null): any[] {
+    const subtasks = this.db.prepare(`
+      SELECT * FROM subtasks 
+      WHERE task_id = ? AND ${parentSubtaskId ? 'parent_subtask_id = ?' : 'parent_subtask_id IS NULL'}
+      ORDER BY order_index
+    `).all(parentSubtaskId ? [taskId, parentSubtaskId] : [taskId]) as any[];
+
+    return subtasks.map(subtask => ({
+      ...subtask,
+      subtasks: this.getSubtasks(taskId, subtask.id),
     }));
   }
 
@@ -159,8 +217,49 @@ export class Database {
     return result.lastInsertRowid;
   }
 
+  createSubtask(taskId: number, title: string, orderIndex: number, parentSubtaskId: number | null = null) {
+    const result = this.db.prepare('INSERT INTO subtasks (task_id, title, order_index, parent_subtask_id) VALUES (?, ?, ?, ?)').run(taskId, title, orderIndex, parentSubtaskId);
+    return result.lastInsertRowid;
+  }
+
+  updateSubtask(id: number, title: string, completed: boolean) {
+    return this.db.prepare('UPDATE subtasks SET title = ?, completed = ? WHERE id = ?').run(title, completed ? 1 : 0, id);
+  }
+
+  deleteSubtask(id: number) {
+    return this.db.prepare('DELETE FROM subtasks WHERE id = ?').run(id);
+  }
+
+  deleteAllSubtasksForTask(taskId: number) {
+    return this.db.prepare('DELETE FROM subtasks WHERE task_id = ?').run(taskId);
+  }
+
   updateTask(id: number, title: string, description: string, completed: boolean) {
     return this.db.prepare('UPDATE tasks SET title = ?, description = ?, completed = ? WHERE id = ?').run(title, description, completed ? 1 : 0, id);
+  }
+
+  updateTaskMilestone(taskId: number, milestoneId: number | null, orderIndex: number) {
+    return this.db.prepare('UPDATE tasks SET milestone_id = ?, order_index = ? WHERE id = ?').run(milestoneId, orderIndex, taskId);
+  }
+
+  batchUpdateTaskOrders(updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) {
+    const stmt = this.db.prepare('UPDATE tasks SET milestone_id = ?, order_index = ? WHERE id = ?');
+    const transaction = this.db.transaction((items: typeof updates) => {
+      for (const item of items) {
+        stmt.run(item.milestoneId, item.orderIndex, item.id);
+      }
+    });
+    transaction(updates);
+  }
+
+  batchUpdateSidebarTaskOrders(updates: Array<{ id: number, orderIndex: number }>) {
+    const stmt = this.db.prepare('UPDATE tasks SET sidebar_order_index = ? WHERE id = ?');
+    const transaction = this.db.transaction((items: typeof updates) => {
+      for (const item of items) {
+        stmt.run(item.orderIndex, item.id);
+      }
+    });
+    transaction(updates);
   }
 
   deleteTask(id: number) {
@@ -176,7 +275,7 @@ export class Database {
       LEFT JOIN tags tag ON nt.tag_id = tag.id
       WHERE n.project_id = ?
       GROUP BY n.id
-      ORDER BY n.updated_at DESC
+      ORDER BY n.sidebar_order_index ASC, n.updated_at DESC
     `).all(projectId) as any[];
 
     return notes.map(note => ({
@@ -196,6 +295,30 @@ export class Database {
 
   updateNote(id: number, title: string, content: string, folderId?: number) {
     return this.db.prepare('UPDATE notes SET title = ?, content = ?, folder_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(title, content, folderId || null, id);
+  }
+
+  updateNoteMilestone(noteId: number, milestoneId: number | null, orderIndex: number) {
+    return this.db.prepare('UPDATE notes SET milestone_id = ?, order_index = ? WHERE id = ?').run(milestoneId, orderIndex, noteId);
+  }
+
+  batchUpdateNoteOrders(updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) {
+    const stmt = this.db.prepare('UPDATE notes SET milestone_id = ?, order_index = ? WHERE id = ?');
+    const transaction = this.db.transaction((items: typeof updates) => {
+      for (const item of items) {
+        stmt.run(item.milestoneId, item.orderIndex, item.id);
+      }
+    });
+    transaction(updates);
+  }
+
+  batchUpdateSidebarNoteOrders(updates: Array<{ id: number, orderIndex: number }>) {
+    const stmt = this.db.prepare('UPDATE notes SET sidebar_order_index = ? WHERE id = ?');
+    const transaction = this.db.transaction((items: typeof updates) => {
+      for (const item of items) {
+        stmt.run(item.orderIndex, item.id);
+      }
+    });
+    transaction(updates);
   }
 
   deleteNote(id: number) {

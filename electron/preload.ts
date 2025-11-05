@@ -11,10 +11,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Milestones
   getMilestones: (projectId: number) => ipcRenderer.invoke('get-milestones', projectId),
-  createMilestone: (projectId: number, title: string, date: string, order: number) =>
-    ipcRenderer.invoke('create-milestone', projectId, title, date, order),
-  updateMilestone: (id: number, title: string, description: string, dueDate: string) =>
-    ipcRenderer.invoke('update-milestone', id, title, description, dueDate),
+  createMilestone: (projectId: number, title: string, startDate: string | null, endDate: string | null, order: number) =>
+    ipcRenderer.invoke('create-milestone', projectId, title, startDate, endDate, order),
+  updateMilestone: (id: number, title: string, description: string, startDate: string | null, endDate: string | null) =>
+    ipcRenderer.invoke('update-milestone', id, title, description, startDate, endDate),
   deleteMilestone: (id: number) => ipcRenderer.invoke('delete-milestone', id),
 
   // Tasks
@@ -23,7 +23,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('create-task', projectId, title, description),
   updateTask: (id: number, title: string, description: string, completed: boolean) =>
     ipcRenderer.invoke('update-task', id, title, description, completed),
+  updateTaskMilestone: (taskId: number, milestoneId: number | null, orderIndex: number) =>
+    ipcRenderer.invoke('update-task-milestone', taskId, milestoneId, orderIndex),
+  batchUpdateTaskOrders: (updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) =>
+    ipcRenderer.invoke('batch-update-task-orders', updates),
+  batchUpdateSidebarTaskOrders: (updates: Array<{ id: number, orderIndex: number }>) =>
+    ipcRenderer.invoke('batch-update-sidebar-task-orders', updates),
   deleteTask: (id: number) => ipcRenderer.invoke('delete-task', id),
+
+  // Subtasks
+  createSubtask: (taskId: number, title: string, orderIndex: number, parentSubtaskId?: number) =>
+    ipcRenderer.invoke('create-subtask', taskId, title, orderIndex, parentSubtaskId),
+  updateSubtask: (id: number, title: string, completed: boolean) =>
+    ipcRenderer.invoke('update-subtask', id, title, completed),
+  deleteSubtask: (id: number) => ipcRenderer.invoke('delete-subtask', id),
+  deleteAllSubtasksForTask: (taskId: number) => ipcRenderer.invoke('delete-all-subtasks-for-task', taskId),
 
   // Notes
   getNotes: (projectId: number) => ipcRenderer.invoke('get-notes', projectId),
@@ -31,6 +45,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('create-note', projectId, title, content, folderId),
   updateNote: (id: number, title: string, content: string, folderId?: number) =>
     ipcRenderer.invoke('update-note', id, title, content, folderId),
+  updateNoteMilestone: (noteId: number, milestoneId: number | null, orderIndex: number) =>
+    ipcRenderer.invoke('update-note-milestone', noteId, milestoneId, orderIndex),
+  batchUpdateNoteOrders: (updates: Array<{ id: number, milestoneId: number, orderIndex: number }>) =>
+    ipcRenderer.invoke('batch-update-note-orders', updates),
+  batchUpdateSidebarNoteOrders: (updates: Array<{ id: number, orderIndex: number }>) =>
+    ipcRenderer.invoke('batch-update-sidebar-note-orders', updates),
   deleteNote: (id: number) => ipcRenderer.invoke('delete-note', id),
 
   // Folders
