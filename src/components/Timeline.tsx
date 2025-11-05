@@ -88,14 +88,14 @@ const Timeline: React.FC<TimelineProps> = React.memo(({
                   <div className="w-3.5 h-3.5 rounded-full bg-white"></div>
                 </div>
                 
-                {/* Milestone-specific vertical line connecting task/note markers */}
+                {/* Line from milestone marker to first item (if items exist) */}
                 {items.length > 0 && (
                   <div 
-                    className="absolute w-0.5 bg-[#6a6a6a]" 
+                    className="absolute w-0.5 bg-white"
                     style={{ 
                       left: '-27px',
-                      top: '24px',
-                      bottom: '8px'
+                      top: '17px', // Start just below the milestone marker
+                      height: '46px' // Extend down to connect with the first item's marker
                     }}
                   ></div>
                 )}
@@ -174,14 +174,36 @@ const Timeline: React.FC<TimelineProps> = React.memo(({
                               <Draggable key={`milestone-task-${task.id}`} draggableId={`milestone-task-${task.id}`} index={index}>
                                 {(provided, snapshot) => (
                                   <div className="relative">
-                                    {/* Task marker on timeline - hollow circle, filled when complete */}
+                                    {/* Task marker on timeline - white when complete, gray when incomplete */}
                                     <div className="absolute top-[10px]" style={{ left: '-42px' }}>
                                       <div className={`w-2 h-2 rounded-full border ${
                                         task.completed 
-                                          ? 'bg-[#6a6a6a] border-[#6a6a6a]' 
+                                          ? 'bg-white border-white' 
                                           : 'bg-transparent border-[#6a6a6a]'
                                       }`} style={{ borderWidth: '1.5px' }}></div>
                                     </div>
+                                    
+                                    {/* Line segment extending down from this task's marker */}
+                                    {index < items.length - 1 ? (
+                                      <div 
+                                        className={`absolute w-0.5 ${task.completed ? 'bg-white' : 'bg-[#6a6a6a]'}`}
+                                        style={{ 
+                                          left: '-39px',
+                                          top: '10px', // Start at the marker position
+                                          bottom: '-14px' // Extend well past the bottom to overlap with next segment
+                                        }}
+                                      ></div>
+                                    ) : (
+                                      // Last item - extend to the bottom of the item
+                                      <div 
+                                        className={`absolute w-0.5 ${task.completed ? 'bg-white' : 'bg-[#6a6a6a]'}`}
+                                        style={{ 
+                                          left: '-39px',
+                                          top: '10px', // Start at the marker position
+                                          bottom: '0px' // Extend to the bottom of this item
+                                        }}
+                                      ></div>
+                                    )}
                                     
                                     <div
                                       ref={provided.innerRef}
@@ -324,10 +346,32 @@ const Timeline: React.FC<TimelineProps> = React.memo(({
                               <Draggable key={`milestone-note-${note.id}`} draggableId={`milestone-note-${note.id}`} index={index}>
                                 {(provided, snapshot) => (
                                   <div className="relative">
-                                    {/* Note marker on timeline - always filled gray circle */}
+                                    {/* Note marker on timeline - always white */}
                                     <div className="absolute top-[10px]" style={{ left: '-42px' }}>
-                                      <div className="w-2 h-2 rounded-full bg-[#6a6a6a]"></div>
+                                      <div className="w-2 h-2 rounded-full bg-white"></div>
                                     </div>
+                                    
+                                    {/* Line segment extending down from this note's marker - always white */}
+                                    {index < items.length - 1 ? (
+                                      <div 
+                                        className="absolute w-0.5 bg-white"
+                                        style={{ 
+                                          left: '-39px',
+                                          top: '10px', // Start at the marker position
+                                          bottom: '-14px' // Extend well past the bottom to overlap with next segment
+                                        }}
+                                      ></div>
+                                    ) : (
+                                      // Last item - extend to the bottom of the item
+                                      <div 
+                                        className="absolute w-0.5 bg-white"
+                                        style={{ 
+                                          left: '-39px',
+                                          top: '10px', // Start at the marker position
+                                          bottom: '0px' // Extend to the bottom of this item
+                                        }}
+                                      ></div>
+                                    )}
                                     
                                     <div
                                       ref={provided.innerRef}
